@@ -11,6 +11,7 @@ A shared 2D board: four women define the edges, everyone places others on it, an
 ## Notes
 - The password is checked inside the database (hashed, bcrypt). The tables are closed to direct access, so reading or writing the board without it fails even though the site and anon key are public.
 - Anyone with the password can add, move and remove circles. There is no limit.
-- Shares use inverse squared distance to each base, so the four always total about 100% (rounded).
+- The four base women are the poles of an unbounded plane: they stay docked to the screen edges at any zoom, standing for infinity, and slide along the edge to follow the axes when you pan. Place circles anywhere, then zoom out to see how far apart they are.
+- Shares come from the position squashed with tanh (so far out means close to 100% for that pole), using inverse squared distance to each pole. They total about 100% (rounded).
 - Search and photos come from Wikipedia, birth dates from Wikidata. Ages are computed when shown.
 - Shortcuts: Ctrl/Cmd+K or `/` to search, Esc to cancel, wheel or pinch to zoom, drag to pan or to move a circle.
