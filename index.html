@@ -26,9 +26,9 @@ button{font:inherit;color:var(--fg);background:var(--panel);border:1px solid var
 #stage{position:fixed;inset:56px 0 0 0;touch-action:none;overflow:hidden;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px)}
 #ax,#ay{position:absolute;background:var(--line)}#ax{height:1px;left:0;right:0}#ay{width:1px;top:0;bottom:0}
 .dot{position:absolute;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;border:2px solid var(--acc);background:#5b6577;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;overflow:hidden;cursor:grab;user-select:none}
-.dot.base{width:72px;height:72px;margin:-36px 0 0 -36px;border:3px solid var(--line);cursor:default}
+.dot.base{width:72px;height:72px;margin:-36px 0 0 -36px;border:3px solid var(--line);cursor:pointer}
 .dot.sel{box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 35%,transparent)}
-.lab{position:absolute;font-weight:500;white-space:nowrap;pointer-events:none}.lab.l{transform:translate(46px,-50%)}.lab.r{transform:translate(calc(-100% - 46px),-50%)}.lab.t{transform:translate(-50%,46px)}.lab.b{transform:translate(-50%,calc(-100% - 46px))}
+
 #ghost{position:fixed;z-index:7;pointer-events:none;border-style:dashed;opacity:.85;margin:-24px 0 0 -24px}
 #card{position:fixed;z-index:6;width:240px;padding:14px 16px;background:var(--panel);border:1px solid var(--bd);border-radius:12px;box-shadow:0 16px 40px #0006;display:flex;flex-direction:column;gap:8px}
 .r{display:flex;align-items:center;gap:8px;font-size:12px}.r i{flex:1;height:6px;border-radius:3px;background:var(--line)}.r u{display:block;height:6px;border-radius:3px;background:var(--acc)}
@@ -58,6 +58,11 @@ let pw=localStorage.axpw||'',items=[],nodes=[],view={tx:0,ty:0,k:1},carry=null,s
 const ptr=new Map();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const clamp=v=>Math.max(-1e3,Math.min(1e3,v));
+const INF=1e5; // a stored coordinate this large means "at infinity": pinned to the screen edge on that axis
+function wpos(px,py){const g=geo(),r=stage.getBoundingClientRect(),sx=px-r.left,sy=py-r.top,[x,y]=toW(px,py),b=36;
+  return[sx<b?-INF:sx>g.w-b?INF:clamp(x),sy<b?INF:sy>g.h-b?-INF:clamp(y)]}
+function spos(it){const g=geo(),m=30;let[x,y]=toS(it.x,it.y);
+  if(Math.abs(it.x)>=INF)x=it.x>0?g.w-m:m;if(Math.abs(it.y)>=INF)y=it.y>0?m:g.h-m;return[x,y]}
 const ini=n=>n.split(/\s+/).map(w=>w[0]).slice(0,2).join('');
 const okImg=u=>/^https:\/\//.test(u||'');
 const api=(fn,b={})=>fetch(`${C.SUPABASE_URL}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:C.SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:JSON.stringify({pw,...b})})
@@ -67,11 +72,12 @@ const toS=(x,y)=>{const g=geo();return[g.w/2+view.tx+x*g.R*view.k,g.h/2+view.ty-
 const toW=(px,py)=>{const g=geo(),r=stage.getBoundingClientRect();return[(px-r.left-g.w/2-view.tx)/(g.R*view.k),-(py-r.top-g.h/2-view.ty)/(g.R*view.k)]};
 const age=b=>{if(!b)return'age n/a';const[y,m,d]=b.split('-').map(Number),n=new Date();let a=n.getFullYear()-y;
   if(m&&(n.getMonth()+1<m||(n.getMonth()+1==m&&d&&n.getDate()<d)))a--;return a};
-const pct=(x,y)=>{const X=Math.tanh(x),Y=Math.tanh(y),w=B.map(b=>1/((X-b.pos[0])**2+(Y-b.pos[1])**2+.01)),s=w.reduce((a,b)=>a+b);return w.map(v=>Math.round(v/s*100))};
+const pct=(x,y)=>{const X=Math.tanh(x),Y=Math.tanh(y),wx=(1+Math.abs(X)-Math.abs(Y))/2,wy=1-wx;
+  return B.map(b=>Math.round(100*(b.pos[0]?(1+b.pos[0]*X)/2*wx:(1+b.pos[1]*Y)/2*wy)))};
 function dot(it,base){const d=document.createElement('div');d.className='dot'+(base?' base':'');
   d.innerHTML=`<span>${esc(ini(it.name))}</span>${okImg(it.thumb)?`<img src="${esc(it.thumb)}" alt="" onerror="this.remove()">`:''}`;return d}
 function build(){layer.innerHTML='';nodes=[];
-  B.forEach(b=>{const d=dot(b,1),l=document.createElement('div');l.className='lab '+(b.pos[0]<0?'l':b.pos[0]>0?'r':b.pos[1]>0?'t':'b');l.textContent=b.name;nodes.push({el:d,lab:l,b,base:1});layer.append(d,l)});
+  B.forEach(b=>{const d=dot(b,1);nodes.push({el:d,b,base:1,it:b.it});layer.append(d)});
   items.forEach(it=>{const d=dot(it);nodes.push({el:d,it});layer.append(d)});render()}
 // Poles sit at infinity: docked to the screen edge, sliding along it to follow the axis.
 function dock(b){const g=geo(),m=52,cx=g.w/2+view.tx,cy=g.h/2+view.ty,c=(v,a,z)=>Math.max(a,Math.min(z,v)),[dx,dy]=b.pos;
@@ -79,36 +85,37 @@ function dock(b){const g=geo(),m=52,cx=g.w/2+view.tx,cy=g.h/2+view.ty,c=(v,a,z)=
 function render(){const g=geo();let sp=48*view.k;while(sp<24)sp*=2;while(sp>96)sp/=2;
   stage.style.backgroundSize=`${sp}px ${sp}px`;stage.style.backgroundPosition=`${g.w/2+view.tx}px ${g.h/2+view.ty}px`;
   $('#ax').style.top=g.h/2+view.ty+'px';$('#ay').style.left=g.w/2+view.tx+'px';
-  nodes.forEach(n=>{const[x,y]=n.base?dock(n.b):toS(n.it.x,n.it.y);n.el.style.left=x+'px';n.el.style.top=y+'px';n.el.classList.toggle('sel',!n.base&&n.it.id==sel);
-    if(n.lab){n.lab.style.left=x+'px';n.lab.style.top=y+'px'}});
+  nodes.forEach(n=>{const[x,y]=n.base?dock(n.b):spos(n.it);n.el.style.left=x+'px';n.el.style.top=y+'px';n.el.classList.toggle('sel',n.it.id==sel);
+    });
   $('#st').textContent=`Shared board · ${items.length} placed · ${Math.round(view.k*100)}%`;showCard()}
-function showCard(){const it=carry?null:(hov||items.find(i=>i.id==sel));if(!it){card.hidden=true;return}
-  const p=pct(it.x,it.y),pin=it.id==sel;
+function showCard(){const it=carry?null:(hov||B.map(b=>b.it).find(i=>i&&i.id==sel)||items.find(i=>i.id==sel));if(!it){card.hidden=true;return}
+  const p=it.isBase?B.map((_,j)=>j==it.i?100:0):pct(it.x,it.y),pin=it.id==sel;
   const h=`<div><b style="font-size:16px">${esc(it.name)}</b> <span class="m">· ${age(it.born)}</span></div>`+
     B.map((b,i)=>`<div class="r"><span style="width:92px">${esc(b.short)}</span><i><u style="width:${p[i]}%"></u></i><b>${p[i]}%</b></div>`).join('')+
-    (pin?`<div style="display:flex;gap:8px"><button id="rm" style="flex:1">Remove</button><button id="cl">Close</button></div>`:'');
+    (pin?`<div style="display:flex;gap:8px">${it.isBase?'':'<button id="rm" style="flex:1">Remove</button>'}<button id="cl" style="flex:1">Close</button></div>`:'');
   if(card.dataset.h!==h){card.innerHTML=h;card.dataset.h=h}
-  const[x,y]=toS(it.x,it.y);card.style.left=Math.max(8,Math.min(innerWidth-250,x+36))+'px';card.style.top=Math.max(64,Math.min(innerHeight-260,y-4))+'px';card.hidden=false}
+  let L,T,x,y;if(it.isBase){[x,y]=dock(B[it.i]);const bp=B[it.i].pos,cy=y+56;L=bp[0]<0?x+46:bp[0]>0?x-286:x-120;T=bp[1]>0?cy+46:bp[1]<0?cy-46-250:cy-90}else{[x,y]=spos(it);L=x+36;T=y-4}
+  card.style.left=Math.max(8,Math.min(innerWidth-250,L))+'px';card.style.top=Math.max(64,Math.min(innerHeight-260,T))+'px';card.hidden=false}
 function zoomAt(px,py,f){const r=stage.getBoundingClientRect(),g=geo(),k=Math.min(20,Math.max(.05,view.k*f));f=k/view.k;
   const cx=px-r.left-g.w/2,cy=py-r.top-g.h/2;view.tx=cx-(cx-view.tx)*f;view.ty=cy-(cy-view.ty)*f;view.k=k;render()}
 const nodeAt=el=>nodes.find(n=>n.el===el.closest('.dot'));
 stage.onpointerdown=e=>{stage.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  const n=carry?null:nodeAt(e.target);drag={n:n&&!n.base?n:null,moved:0,pd:0}};
+  drag={n:carry?null:nodeAt(e.target),moved:0,pd:0}};
 stage.onpointermove=e=>{const o=ptr.get(e.pointerId);if(!o||!drag)return;ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(ptr.size==2){const[a,b]=[...ptr.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(drag.pd)zoomAt((a.x+b.x)/2,(a.y+b.y)/2,d/drag.pd);drag.pd=d;drag.moved=99;drag.n=null;return}
   const dx=e.clientX-o.x,dy=e.clientY-o.y;drag.moved+=Math.abs(dx)+Math.abs(dy);
-  if(drag.moved>6){if(drag.n){const[x,y]=toW(e.clientX,e.clientY);drag.n.it.x=clamp(x);drag.n.it.y=clamp(y)}else{view.tx+=dx;view.ty+=dy}render()}};
+  if(drag.moved>6){if(drag.n&&!drag.n.base){[drag.n.it.x,drag.n.it.y]=wpos(e.clientX,e.clientY)}else{view.tx+=dx;view.ty+=dy}render()}};
 stage.onpointerup=e=>{ptr.delete(e.pointerId);const d=drag;if(!ptr.size)drag=null;if(!d||ptr.size)return;
-  if(d.moved<=6){if(carry)place(e);else{sel=nodeAt(e.target)?.base?null:(d.n?.it.id??null);render()}}
-  else if(d.n)api('board_move',{p_id:d.n.it.id,p_x:d.n.it.x,p_y:d.n.it.y}).catch(()=>0)};
+  if(d.moved<=6){if(carry)place(e);else{sel=d.n?d.n.it.id:null;render()}}
+  else if(d.n&&!d.n.base)api('board_move',{p_id:d.n.it.id,p_x:d.n.it.x,p_y:d.n.it.y}).catch(()=>0)};
 stage.onpointercancel=e=>{ptr.delete(e.pointerId);drag=null};
 stage.onwheel=e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*.0015))};
-layer.onpointerover=e=>{if(e.pointerType!='mouse'||drag||carry)return;const n=nodeAt(e.target);hov=n&&!n.base?n.it:null;showCard()};
+layer.onpointerover=e=>{if(e.pointerType!='mouse'||drag||carry)return;const n=nodeAt(e.target);hov=n?n.it:null;showCard()};
 layer.onpointerout=e=>{if(e.pointerType=='mouse'){hov=null;showCard()}};
 addEventListener('pointermove',e=>{if(carry){ghost.style.left=e.clientX+'px';ghost.style.top=e.clientY+'px'}});
 card.onclick=e=>{if(e.target.id=='cl'){sel=null;render()}if(e.target.id=='rm')remove()};
-async function place(e){const[x,y]=toW(e.clientX,e.clientY),c=carry;carry=null;ghost.hidden=true;
-  try{const r=await api('board_add',{p_title:c.wiki_title,p_name:c.name,p_thumb:c.thumb,p_born:c.born,p_x:clamp(x),p_y:clamp(y)});items.push(r);sel=r.id;build()}catch(x){alert(x.message)}}
+async function place(e){const[x,y]=wpos(e.clientX,e.clientY),c=carry;carry=null;ghost.hidden=true;
+  try{const r=await api('board_add',{p_title:c.wiki_title,p_name:c.name,p_thumb:c.thumb,p_born:c.born,p_x:x,p_y:y});items.push(r);sel=r.id;build()}catch(x){alert(x.message)}}
 async function remove(){if(!confirm('Remove from the board?'))return;const id=sel;
   try{await api('board_remove',{p_id:id});items=items.filter(i=>i.id!=id);sel=null;build()}catch(x){alert(x.message)}}
 $('#q').oninput=e=>{clearTimeout(tm);const v=e.target.value.trim();if(v.length<2){res.hidden=true;return}tm=setTimeout(()=>find(v),250)};
@@ -137,8 +144,10 @@ $('#gf').onsubmit=async e=>{e.preventDefault();pw=$('#pw').value;
   try{await load();localStorage.axpw=pw;$('#gate').hidden=true}catch(x){$('#ge').textContent=/bad_password/.test(x.message)?'Wrong password':'Could not connect: '+x.message}};
 setInterval(()=>{if(!pw||!$('#gate').hidden||drag||carry)return;
   api('board_list').then(r=>{if(JSON.stringify(r)!=JSON.stringify(items)){items=r;build()}}).catch(()=>0)},8000);
-(async()=>{await Promise.all(B.map(async b=>{b.name=b.title.replace(/_/g,' ');
-  try{const r=await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(b.title)).then(r=>r.json());b.name=r.title||b.name;b.thumb=r.thumbnail?.source}catch{}}));
+(async()=>{await Promise.all(B.map(async(b,i)=>{b.name=b.title.replace(/_/g,' ');b.it={id:'b'+i,i,isBase:1};
+  try{const r=await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(b.title)).then(r=>r.json());b.name=r.title||b.name;b.thumb=r.thumbnail?.source;
+    if(r.wikibase_item){const j=await fetch(`https://www.wikidata.org/w/api.php?action=wbgetclaims&entity=${r.wikibase_item}&property=P569&format=json&origin=*`).then(r=>r.json());b.born=j.claims?.P569?.[0]?.mainsnak?.datavalue?.value?.time?.slice(1,11)||''}}catch{}
+  b.it.name=b.name;b.it.born=b.born}));
   build();if(pw)try{await load();$('#gate').hidden=true}catch{}})();
 </script>
 </body>
