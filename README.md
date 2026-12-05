@@ -1,11 +1,11 @@
-# Axis
+# Cate-sian Plane
 
 A shared 2D board: four women define the edges, everyone places others on it, and hovering shows each one's share of the four.
 
 ## Setup
 1. Create a free Supabase project. In the SQL editor, run `supabase.sql` after replacing `CHANGE-ME` with your password.
 2. Put the project URL and anon/publishable key in `config.js`. Change the four base women there if you like.
-3. Push to GitHub, then Settings → Pages → Source: **GitHub Actions**. The included workflow deploys `index.html` and `config.js` only.
+3. Push to GitHub, then Settings → Pages → Source: **GitHub Actions**. The included workflow deploys `index.html`, `config.js` and `logo.svg` only.
 4. Local test: `python3 -m http.server` and open http://localhost:8000.
 
 ## Notes
