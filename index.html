@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Axis</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0E1013;--grid:#171A21;--line:#2A3040;--panel:#171A21;--bd:#2A2F3A;--fg:#EDEDF0;--mute:#9AA3B5;--acc:#E8B04A}
+:root[data-theme=light]{--bg:#F4F1EA;--grid:#E6E1D5;--line:#CFC8B8;--panel:#fff;--bd:#DDD8CE;--fg:#1D1B18;--mute:#6B665C;--acc:#B4533C}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font:14px 'Space Grotesk',system-ui,sans-serif}
+header{position:fixed;top:0;left:0;right:0;height:56px;padding:0 12px 0 16px;display:flex;align-items:center;gap:10px;justify-content:space-between;border-bottom:1px solid var(--bd);background:var(--bg);z-index:5}
+#sw{position:relative;width:min(360px,60vw)}
+input{font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;width:100%}
+#q{padding-right:60px}
+kbd{position:absolute;right:10px;top:10px;font:11px inherit;color:var(--mute);border:1px solid var(--bd);border-radius:4px;padding:1px 5px}
+#res{position:absolute;top:46px;left:0;right:0;margin:0;padding:6px;list-style:none;background:var(--panel);border:1px solid var(--bd);border-radius:12px;box-shadow:0 16px 40px #0006;max-height:60vh;overflow:auto}
+#res li{display:flex;gap:10px;align-items:center;padding:8px;border-radius:8px;cursor:pointer}
+#res li:hover,#res li.on{background:var(--grid)}
+.av{position:relative;width:40px;height:40px;border-radius:50%;overflow:hidden;background:#5b6577;flex:none}
+.av img,.dot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.m{color:var(--mute);font-size:12px}
+button{font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--bd);border-radius:10px;min-width:44px;min-height:44px;cursor:pointer}
+#stage{position:fixed;inset:56px 0 0 0;touch-action:none;overflow:hidden;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px)}
+#ax,#ay{position:absolute;background:var(--line)}#ax{height:1px;left:0;right:0}#ay{width:1px;top:0;bottom:0}
+.dot{position:absolute;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;border:2px solid var(--acc);background:#5b6577;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;overflow:hidden;cursor:grab;user-select:none}
+.dot.base{width:72px;height:72px;margin:-36px 0 0 -36px;border:3px solid var(--line);cursor:default}
+.dot.sel{box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 35%,transparent)}
+.lab{position:absolute;transform:translate(-50%,44px);font-weight:500;white-space:nowrap;pointer-events:none}
+#ghost{position:fixed;z-index:7;pointer-events:none;border-style:dashed;opacity:.85;margin:-24px 0 0 -24px}
+#card{position:fixed;z-index:6;width:240px;padding:14px 16px;background:var(--panel);border:1px solid var(--bd);border-radius:12px;box-shadow:0 16px 40px #0006;display:flex;flex-direction:column;gap:8px}
+.r{display:flex;align-items:center;gap:8px;font-size:12px}.r i{flex:1;height:6px;border-radius:3px;background:var(--line)}.r u{display:block;height:6px;border-radius:3px;background:var(--acc)}
+#zoom{position:fixed;left:16px;bottom:16px;display:flex;flex-direction:column;gap:6px;z-index:4}
+#st{position:fixed;right:16px;bottom:16px;color:var(--mute);font-size:12px;z-index:4}
+#gate{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;align-items:center;justify-content:center}
+#gate form{display:flex;flex-direction:column;gap:10px;width:280px}
+#ge{margin:0;min-height:18px;color:var(--acc)}
+@media(max-width:700px){#sw{width:auto;flex:1}kbd{display:none}#card{left:0!important;right:0;top:auto!important;bottom:0;width:auto;border-radius:20px 20px 0 0;padding-bottom:max(16px,env(safe-area-inset-bottom))}#zoom{bottom:auto;top:72px}#st{display:none}}
+</style>
+</head>
+<body>
+<div id="gate"><form id="gf"><b style="letter-spacing:.2em">AXIS</b><input id="pw" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password"><button>Enter</button><p id="ge" role="alert"></p></form></div>
+<header><b style="letter-spacing:.2em">AXIS</b>
+<div id="sw"><input id="q" placeholder="Search a woman…" aria-label="Search a woman" autocomplete="off"><kbd>Ctrl K</kbd><ul id="res" hidden></ul></div>
+<button id="th" aria-label="Toggle light and dark mode">◐</button></header>
+<div id="stage"><div id="ax"></div><div id="ay"></div><div id="layer"></div></div>
+<div id="ghost" class="dot" hidden></div>
+<div id="card" hidden></div>
+<div id="zoom"><button id="zi" aria-label="Zoom in">+</button><button id="zo" aria-label="Zoom out">−</button><button id="zf" aria-label="Fit to view">Fit</button></div>
+<div id="st"></div>
+<script src="config.js"></script>
+<script>
+const C=CFG,B=C.BASES,$=s=>document.querySelector(s);
+const stage=$('#stage'),layer=$('#layer'),card=$('#card'),ghost=$('#ghost'),res=$('#res');
+let pw=localStorage.axpw||'',items=[],nodes=[],view={tx:0,ty:0,k:1},carry=null,sel=null,hov=null,drag=null,tm;
+const ptr=new Map();
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const clamp=v=>Math.max(-1.25,Math.min(1.25,v));
+const ini=n=>n.split(/\s+/).map(w=>w[0]).slice(0,2).join('');
+const okImg=u=>/^https:\/\//.test(u||'');
+const api=(fn,b={})=>fetch(`${C.SUPABASE_URL}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:C.SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:JSON.stringify({pw,...b})})
+  .then(async r=>{const t=await r.text(),j=t?JSON.parse(t):null;if(!r.ok)throw new Error(j?.message||r.status);return j});
+const geo=()=>({w:stage.clientWidth,h:stage.clientHeight,R:Math.min(stage.clientWidth,stage.clientHeight)*.36});
+const toS=(x,y)=>{const g=geo();return[g.w/2+view.tx+x*g.R*view.k,g.h/2+view.ty-y*g.R*view.k]};
+const toW=(px,py)=>{const g=geo(),r=stage.getBoundingClientRect();return[(px-r.left-g.w/2-view.tx)/(g.R*view.k),-(py-r.top-g.h/2-view.ty)/(g.R*view.k)]};
+const age=b=>{if(!b)return'age n/a';const[y,m,d]=b.split('-').map(Number),n=new Date();let a=n.getFullYear()-y;
+  if(m&&(n.getMonth()+1<m||(n.getMonth()+1==m&&d&&n.getDate()<d)))a--;return a};
+const pct=(x,y)=>{const w=B.map(b=>1/((x-b.pos[0])**2+(y-b.pos[1])**2+.01)),s=w.reduce((a,b)=>a+b);return w.map(v=>Math.round(v/s*100))};
+function dot(it,base){const d=document.createElement('div');d.className='dot'+(base?' base':'');
+  d.innerHTML=`<span>${esc(ini(it.name))}</span>${okImg(it.thumb)?`<img src="${esc(it.thumb)}" alt="" onerror="this.remove()">`:''}`;return d}
+function build(){layer.innerHTML='';nodes=[];
+  B.forEach(b=>{const d=dot(b,1),l=document.createElement('div');l.className='lab';l.textContent=b.name;nodes.push({el:d,lab:l,it:{x:b.pos[0],y:b.pos[1]},base:1});layer.append(d,l)});
+  items.forEach(it=>{const d=dot(it);nodes.push({el:d,it});layer.append(d)});render()}
+function render(){const g=geo();
+  stage.style.backgroundSize=`${48*view.k}px ${48*view.k}px`;stage.style.backgroundPosition=`${g.w/2+view.tx}px ${g.h/2+view.ty}px`;
+  $('#ax').style.top=g.h/2+view.ty+'px';$('#ay').style.left=g.w/2+view.tx+'px';
+  nodes.forEach(n=>{const[x,y]=toS(n.it.x,n.it.y);n.el.style.left=x+'px';n.el.style.top=y+'px';n.el.classList.toggle('sel',!n.base&&n.it.id==sel);
+    if(n.lab){n.lab.style.left=x+'px';n.lab.style.top=y+'px'}});
+  $('#st').textContent=`Shared board · ${items.length} placed · ${Math.round(view.k*100)}%`;showCard()}
+function showCard(){const it=carry?null:(hov||items.find(i=>i.id==sel));if(!it){card.hidden=true;return}
+  const p=pct(it.x,it.y),pin=it.id==sel;
+  const h=`<div><b style="font-size:16px">${esc(it.name)}</b> <span class="m">· ${age(it.born)}</span></div>`+
+    B.map((b,i)=>`<div class="r"><span style="width:92px">${esc(b.short)}</span><i><u style="width:${p[i]}%"></u></i><b>${p[i]}%</b></div>`).join('')+
+    (pin?`<div style="display:flex;gap:8px"><button id="rm" style="flex:1">Remove</button><button id="cl">Close</button></div>`:'');
+  if(card.dataset.h!==h){card.innerHTML=h;card.dataset.h=h}
+  const[x,y]=toS(it.x,it.y);card.style.left=Math.max(8,Math.min(innerWidth-250,x+36))+'px';card.style.top=Math.max(64,Math.min(innerHeight-260,y-4))+'px';card.hidden=false}
+function zoomAt(px,py,f){const r=stage.getBoundingClientRect(),g=geo(),k=Math.min(8,Math.max(.4,view.k*f));f=k/view.k;
+  const cx=px-r.left-g.w/2,cy=py-r.top-g.h/2;view.tx=cx-(cx-view.tx)*f;view.ty=cy-(cy-view.ty)*f;view.k=k;render()}
+const nodeAt=el=>nodes.find(n=>n.el===el.closest('.dot'));
+stage.onpointerdown=e=>{stage.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  const n=carry?null:nodeAt(e.target);drag={n:n&&!n.base?n:null,moved:0,pd:0}};
+stage.onpointermove=e=>{const o=ptr.get(e.pointerId);if(!o||!drag)return;ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptr.size==2){const[a,b]=[...ptr.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(drag.pd)zoomAt((a.x+b.x)/2,(a.y+b.y)/2,d/drag.pd);drag.pd=d;drag.moved=99;drag.n=null;return}
+  const dx=e.clientX-o.x,dy=e.clientY-o.y;drag.moved+=Math.abs(dx)+Math.abs(dy);
+  if(drag.moved>6){if(drag.n){const[x,y]=toW(e.clientX,e.clientY);drag.n.it.x=clamp(x);drag.n.it.y=clamp(y)}else{view.tx+=dx;view.ty+=dy}render()}};
+stage.onpointerup=e=>{ptr.delete(e.pointerId);const d=drag;if(!ptr.size)drag=null;if(!d||ptr.size)return;
+  if(d.moved<=6){if(carry)place(e);else{sel=nodeAt(e.target)?.base?null:(d.n?.it.id??null);render()}}
+  else if(d.n)api('board_move',{p_id:d.n.it.id,p_x:d.n.it.x,p_y:d.n.it.y}).catch(()=>0)};
+stage.onpointercancel=e=>{ptr.delete(e.pointerId);drag=null};
+stage.onwheel=e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*.0015))};
+layer.onpointerover=e=>{if(e.pointerType!='mouse'||drag||carry)return;const n=nodeAt(e.target);hov=n&&!n.base?n.it:null;showCard()};
+layer.onpointerout=e=>{if(e.pointerType=='mouse'){hov=null;showCard()}};
+addEventListener('pointermove',e=>{if(carry){ghost.style.left=e.clientX+'px';ghost.style.top=e.clientY+'px'}});
+card.onclick=e=>{if(e.target.id=='cl'){sel=null;render()}if(e.target.id=='rm')remove()};
+async function place(e){const[x,y]=toW(e.clientX,e.clientY),c=carry;carry=null;ghost.hidden=true;
+  try{const r=await api('board_add',{p_title:c.wiki_title,p_name:c.name,p_thumb:c.thumb,p_born:c.born,p_x:clamp(x),p_y:clamp(y)});items.push(r);sel=r.id;build()}catch(x){alert(x.message)}}
+async function remove(){if(!confirm('Remove from the board?'))return;const id=sel;
+  try{await api('board_remove',{p_id:id});items=items.filter(i=>i.id!=id);sel=null;build()}catch(x){alert(x.message)}}
+$('#q').oninput=e=>{clearTimeout(tm);const v=e.target.value.trim();if(v.length<2){res.hidden=true;return}tm=setTimeout(()=>find(v),250)};
+$('#q').onkeydown=e=>{if(e.key=='Enter'){const li=res.querySelector('li');if(li)pick(li)}};
+res.onclick=e=>{const li=e.target.closest('li');if(li)pick(li)};
+async function find(v){const u=`https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&generator=search&gsrsearch=${encodeURIComponent(v)}&gsrlimit=8&prop=pageimages|description|pageprops&ppprop=wikibase_item&piprop=thumbnail&pithumbsize=160`;
+  try{const j=await fetch(u).then(r=>r.json()),p=(j.query?.pages||[]).sort((a,b)=>a.index-b.index);
+    res.innerHTML=p.map((x,i)=>`<li class="${i?'':'on'}" data-t="${esc(x.title)}" data-q="${esc(x.pageprops?.wikibase_item||'')}" data-th="${esc(x.thumbnail?.source||'')}"><div class="av">${okImg(x.thumbnail?.source)?`<img src="${esc(x.thumbnail.source)}" alt="">`:''}</div><div><div>${esc(x.title)}</div><div class="m">${esc(x.description||'')}</div></div></li>`).join('')||'<li class="m">No results</li>';
+    res.hidden=false}catch{}}
+async function pick(li){const q=li.dataset.q;let born='';
+  if(q)try{const j=await fetch(`https://www.wikidata.org/w/api.php?action=wbgetclaims&entity=${q}&property=P569&format=json&origin=*`).then(r=>r.json());born=j.claims?.P569?.[0]?.mainsnak?.datavalue?.value?.time?.slice(1,11)||''}catch{}
+  const t=li.dataset.t;carry={wiki_title:t,name:t.replace(/\s*\(.*\)$/,''),thumb:li.dataset.th,born};sel=null;hov=null;
+  ghost.innerHTML=dot(carry).innerHTML;ghost.style.left=innerWidth/2+'px';ghost.style.top=innerHeight/2+'px';ghost.hidden=false;
+  res.hidden=true;$('#q').value='';$('#q').blur();render()}
+addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=='k'||(e.key=='/'&&document.activeElement.tagName!='INPUT')){e.preventDefault();$('#q').focus();$('#q').select()}
+  if(e.key=='Escape'){carry=null;ghost.hidden=true;sel=null;res.hidden=true;$('#q').blur();render()}});
+$('#zi').onclick=()=>zoomAt(innerWidth/2,innerHeight/2,1.3);$('#zo').onclick=()=>zoomAt(innerWidth/2,innerHeight/2,1/1.3);
+$('#zf').onclick=()=>{view={tx:0,ty:0,k:1};render()};
+const setTheme=t=>{document.documentElement.dataset.theme=t;localStorage.axth=t};
+setTheme(localStorage.axth||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'));
+$('#th').onclick=()=>setTheme(document.documentElement.dataset.theme=='light'?'dark':'light');
+onresize=render;
+async function load(){items=await api('board_list');build()}
+$('#gf').onsubmit=async e=>{e.preventDefault();pw=$('#pw').value;
+  try{await load();localStorage.axpw=pw;$('#gate').hidden=true}catch(x){$('#ge').textContent=/bad_password/.test(x.message)?'Wrong password':'Could not connect: '+x.message}};
+setInterval(()=>{if(!pw||!$('#gate').hidden||drag||carry)return;
+  api('board_list').then(r=>{if(JSON.stringify(r)!=JSON.stringify(items)){items=r;build()}}).catch(()=>0)},8000);
+(async()=>{await Promise.all(B.map(async b=>{b.name=b.title.replace(/_/g,' ');
+  try{const r=await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(b.title)).then(r=>r.json());b.name=r.title||b.name;b.thumb=r.thumbnail?.source}catch{}}));
+  build();if(pw)try{await load();$('#gate').hidden=true}catch{}})();
+</script>
+</body>
+</html>
